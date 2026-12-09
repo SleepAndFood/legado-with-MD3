@@ -75,6 +75,7 @@ import io.legado.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.legado.app.help.readaloud.playback.ReadAloudAudioStore
 import io.legado.app.help.readaloud.playback.SpeakFilePublisher
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
+import io.legado.app.help.readaloud.playback.TtsCacheTextIndex
 import io.legado.app.help.readaloud.playback.httpTtsAudioCacheSourceKey
 import io.legado.app.model.ReadAloud
 import io.legado.app.model.ReadBook
@@ -1276,48 +1277,15 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     /**
      * 将合成的文件名和对应文字写入索引，供缓存管理界面显示。
+     *
+     * 追加一条就够了：早期实现是每句把整份 JSON 读出来再整份写回，索引一过 2000 条
+     * 每次写盘几百 KB，还按先来后到丢掉窗口外的文字；细节与压缩策略见 [TtsCacheTextIndex]。
      */
     private fun writeTextIndexEntry(fileName: String, text: String) {
-        try {
-            val baseDir = externalCacheDir ?: cacheDir
-            val indexFile = File(baseDir, "httpTTS/tts_cache_index.json")
-            val index = mutableMapOf<String, String>()
-            if (indexFile.exists()) {
-                val json = indexFile.readText()
-                val regex = Regex("\"([^\"]+)\":\"([^\"]*)\"")
-                regex.findAll(json).forEach { match ->
-                    index[match.groupValues[1]] = match.groupValues[2]
-                        .replace("\\n", "\n")
-                        .replace("\\\"", "\"")
-                        .replace("\\\\", "\\")
-                }
-            }
-            val shortText = if (text.length > 200) text.substring(0, 200) + "…" else text
-            index[fileName] = shortText
-            // 限制索引大小，最多保留 2000 条
-            if (index.size > 2000) {
-                val keys = index.keys.toList().takeLast(2000)
-                val trimmed = linkedMapOf<String, String>()
-                keys.forEach { trimmed[it] = index[it]!! }
-                indexFile.writeText(buildIndexJson(trimmed))
-            } else {
-                indexFile.writeText(buildIndexJson(index))
-            }
-        } catch (_: Exception) {
+        val dir = File(externalCacheDir ?: cacheDir, "httpTTS")
+        if (!TtsCacheTextIndex.append(dir, fileName, text)) {
+            AppLog.put("TTS 缓存索引写入失败：$fileName")
         }
-    }
-
-    private fun buildIndexJson(index: Map<String, String>): String = buildString {
-        append("{")
-        index.entries.forEachIndexed { i, (key, value) ->
-            if (i > 0) append(",")
-            val escaped = value
-                .replace("\\", "\\\\")
-                .replace("\"", "\\\"")
-                .replace("\n", "\\n")
-            append("\"$key\":\"$escaped\"")
-        }
-        append("}")
     }
 
     private fun downloadAndPlayAudiosStream() {
