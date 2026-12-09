@@ -52,10 +52,13 @@ class CloudTtsAudioSynthesizer(
         request: CloudTtsSynthesisRequest,
         output: File,
     ): Boolean = withContext(Dispatchers.IO) {
-        val audio = registry.get(engine.provider).synthesize(engine, request.normalizedFor(engine.provider))
-        output.parentFile?.mkdirs()
-        output.writeBytes(audio.bytes)
-        output.length() > 0
+        CloudTtsSynthesisQuota.with(engine) {
+            val audio = registry.get(engine.provider)
+                .synthesize(engine, request.normalizedFor(engine.provider))
+            output.parentFile?.mkdirs()
+            output.writeBytes(audio.bytes)
+            output.length() > 0
+        }
     }
 
     suspend fun synthesize(
@@ -92,22 +95,24 @@ class CloudTtsAudioSynthesizer(
             roleInstruction.takeIf(String::isNotBlank),
             emotionControl.instruction.takeIf(String::isNotBlank),
         ).joinToString(" ")
-        val audio = registry.get(engine.provider).synthesize(
-            engine = engine,
-            request = CloudTtsSynthesisRequest(
-                text = text,
-                voiceId = voice.speakerId,
-                locale = config.locale,
-                style = mappedStyle ?: config.style,
-                role = config.role,
-                instructions = instructions,
-                speed = config.speed,
-                pitch = config.pitch,
-                volume = config.volume,
-                format = config.format,
-                sampleRate = config.sampleRate,
-            ).normalizedFor(engine.provider),
-        )
+        val audio = CloudTtsSynthesisQuota.with(engine) {
+            registry.get(engine.provider).synthesize(
+                engine = engine,
+                request = CloudTtsSynthesisRequest(
+                    text = text,
+                    voiceId = voice.speakerId,
+                    locale = config.locale,
+                    style = mappedStyle ?: config.style,
+                    role = config.role,
+                    instructions = instructions,
+                    speed = config.speed,
+                    pitch = config.pitch,
+                    volume = config.volume,
+                    format = config.format,
+                    sampleRate = config.sampleRate,
+                ).normalizedFor(engine.provider),
+            )
+        }
         output.parentFile?.mkdirs()
         output.writeBytes(audio.bytes)
         output.length() > 0
