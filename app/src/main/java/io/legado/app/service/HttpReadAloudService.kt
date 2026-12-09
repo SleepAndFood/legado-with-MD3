@@ -382,7 +382,11 @@ class HttpReadAloudService : BaseReadAloudService(),
         exoPlayer.addListener(this)
         applyCueVoiceEffect(nowSpeak)
         // 上一次会话没走到 onDestroy 留下的缓存音频在这里清掉，理由见 [sweepBurnAfterReadLeftovers]。
-        Coroutine.async { sweepBurnAfterReadLeftovers() }
+        // 半截文件独立扫：保留期模式下整目录不能动，但 `.part` 在任何模式下都没有保留价值。
+        Coroutine.async {
+            sweepPartLeftovers()
+            sweepBurnAfterReadLeftovers()
+        }
         lifecycleScope.launch {
             readAloudSettingsGateway.settings.collectLatest {
                 readAloudSettings = it
@@ -1939,6 +1943,20 @@ class HttpReadAloudService : BaseReadAloudService(),
         if (!cacheBurnAfterRead) return
         FileUtils.listDirsAndFiles(ttsFolderPath)?.forEach {
             FileUtils.delete(it.absolutePath)
+        }
+    }
+
+    /**
+     * 半截文件清扫，与保留时间无关。
+     *
+     * `.part` 是合成或复制中途被打断留下的，既不会被播放器认领，也不会被保留期回收逻辑
+     * 当成「过期缓存」删掉（它刚写出来，时间戳是新的），不单独扫就会一直占盘。
+     */
+    private fun sweepPartLeftovers() {
+        FileUtils.listDirsAndFiles(ttsFolderPath)?.forEach { file ->
+            if (file.isFile && file.name.endsWith(".part")) {
+                FileUtils.delete(file.absolutePath)
+            }
         }
     }
 
