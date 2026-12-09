@@ -53,11 +53,11 @@ class CloudTtsAudioSynthesizer(
         output: File,
     ): Boolean = withContext(Dispatchers.IO) {
         CloudTtsSynthesisQuota.with(engine) {
-            val audio = registry.get(engine.provider)
-                .synthesize(engine, request.normalizedFor(engine.provider))
-            output.parentFile?.mkdirs()
-            output.writeBytes(audio.bytes)
-            output.length() > 0
+            writeAudio(
+                engine = engine,
+                request = request.normalizedFor(engine.provider),
+                output = output,
+            )
         }
     }
 
@@ -95,8 +95,8 @@ class CloudTtsAudioSynthesizer(
             roleInstruction.takeIf(String::isNotBlank),
             emotionControl.instruction.takeIf(String::isNotBlank),
         ).joinToString(" ")
-        val audio = CloudTtsSynthesisQuota.with(engine) {
-            registry.get(engine.provider).synthesize(
+        CloudTtsSynthesisQuota.with(engine) {
+            writeAudio(
                 engine = engine,
                 request = CloudTtsSynthesisRequest(
                     text = text,
@@ -111,10 +111,33 @@ class CloudTtsAudioSynthesizer(
                     format = config.format,
                     sampleRate = config.sampleRate,
                 ).normalizedFor(engine.provider),
+                output = output,
             )
         }
+    }
+
+    /**
+     * 落盘统一入口：目标格式为 wav 时先试 provider 的流式写入，不支持再回落整段合成。
+     * 失败时删掉半截文件，避免留下「头里长度为 0」的残留。
+     */
+    private fun writeAudio(
+        engine: CloudTtsEngine,
+        request: CloudTtsSynthesisRequest,
+        output: File,
+    ): Boolean {
+        val provider = registry.get(engine.provider)
         output.parentFile?.mkdirs()
-        output.writeBytes(audio.bytes)
-        output.length() > 0
+        return try {
+            val streamed = request.format == WAV_FORMAT && provider.streamTo(engine, request, output)
+            if (!streamed) output.writeBytes(provider.synthesize(engine, request).bytes)
+            output.length() > 0
+        } catch (error: Throwable) {
+            output.delete()
+            throw error
+        }
+    }
+
+    private companion object {
+        const val WAV_FORMAT = "wav"
     }
 }
