@@ -1,5 +1,6 @@
 package io.legado.app.help.readaloud.playback
 
+import android.media.MediaMetadataRetriever
 import io.legado.app.R
 import io.legado.app.data.appDb
 import io.legado.app.data.entities.ReadAloudAudioDownload
@@ -36,6 +37,24 @@ object ReadAloudAudioStore {
 
     /** 同一目标串行提交；固定数量的锁避免为每个句子永久保留一份锁对象。 */
     private val fileLocks = Array(32) { Any() }
+
+    /**
+     * 单文件时长探测（毫秒）。下载记录要写出「这一章一共几秒」，解码失败一律返回 0，
+     * 不让一个坏文件把整章记录写失败。测试可替换成确定性桩。
+     */
+    internal var durationProbe: (File) -> Long = ::probeDurationMs
+
+    private fun probeDurationMs(file: File): Long = runCatching {
+        if (!file.isFile || file.length() <= 0L) return@runCatching 0L
+        val retriever = MediaMetadataRetriever()
+        try {
+            retriever.setDataSource(file.absolutePath)
+            retriever.extractMetadata(MediaMetadataRetriever.METADATA_KEY_DURATION)
+                ?.toLongOrNull() ?: 0L
+        } finally {
+            runCatching { retriever.release() }
+        }
+    }.getOrDefault(0L)
 
     /** 这份文件是不是无声占位（不是真音频）。 */
     fun isSilentPlaceholder(file: File?): Boolean {
@@ -150,6 +169,8 @@ object ReadAloudAudioStore {
     suspend fun record(
         bookUrl: String, chapterIndex: Int, title: String, files: List<String>, totalSentences: Int,
     ) {
+        val dir = dirOf(bookUrl)
+        val audioFiles = files.map { File(dir, "$it.mp3") }
         appDb.readAloudAudioDownloadDao.upsert(
             ReadAloudAudioDownload(
                 bookUrl = bookUrl,
@@ -158,6 +179,8 @@ object ReadAloudAudioStore {
                 files = files.joinToString(","),
                 createTime = System.currentTimeMillis(),
                 expectedSentenceCount = totalSentences,
+                totalBytes = audioBytesOf(audioFiles),
+                totalDurationMs = audioFiles.sumOf { durationProbe(it) },
             )
         )
     }
@@ -184,3 +207,7 @@ object ReadAloudAudioStore {
         return rows.sumOf { it.sentenceCount }
     }
 }
+
+/** 这一批音频文件的总字节；缺失的文件按 0 计，不抛。 */
+internal fun audioBytesOf(files: List<File>): Long =
+    files.filter { it.isFile }.sumOf { it.length() }

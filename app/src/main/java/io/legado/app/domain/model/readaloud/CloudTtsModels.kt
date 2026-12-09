@@ -11,6 +11,8 @@ data class CloudTtsEngine(
     val appId: String = "",
     val model: String = "",
     val optionsJson: String = "{}",
+    /** 单引擎合成并发上限；0 = 不设上限。 */
+    val maxConcurrency: Int = 0,
     val enabled: Boolean = true,
     val createdAt: Long = System.currentTimeMillis(),
     val updatedAt: Long = System.currentTimeMillis(),

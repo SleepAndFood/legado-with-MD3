@@ -917,6 +917,8 @@ class CloudTtsViewModel(
             appId = editor.appId.trim(),
             model = editor.model.trim(),
             optionsJson = resolvedOptionsJson,
+            // 编辑页还没有并发表单，沿用旧值，避免每次保存把已配置的上限抹成 0
+            maxConcurrency = old?.maxConcurrency ?: 0,
             createdAt = old?.createdAt ?: now,
             updatedAt = now,
         )
