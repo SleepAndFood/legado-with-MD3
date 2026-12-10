@@ -75,6 +75,7 @@ import io.legado.app.help.readaloud.playback.PlaybackSpeedLimits
 import io.legado.app.help.readaloud.playback.ReadAloudAudioStore
 import io.legado.app.help.readaloud.playback.ReadAloudBackpressure
 import io.legado.app.help.readaloud.playback.SpeakFilePublisher
+import io.legado.app.help.readaloud.playback.SynthesisFailureNotice
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
 import io.legado.app.help.readaloud.playback.TtsCacheTextIndex
 import io.legado.app.help.readaloud.playback.httpTtsAudioCacheSourceKey
@@ -156,6 +157,14 @@ class HttpReadAloudService : BaseReadAloudService(),
     /** 全局任务上限；实际源的配额在共用合成器中约束。 */
     private fun synthesisConcurrency(): Int = readAloudSettings.ttsPreSynthesisConcurrency
         .coerceIn(1, HttpTTS.MAX_SYNTHESIS_THREAD_COUNT)
+
+    /**
+     * 合成失败对用户的呈现。静音占位保证播放不中断，但用户听到的是整句消失，
+     * 所以逐句提示前两句、章末汇总其余，避免整章失败时刷屏。
+     */
+    private val synthesisFailures = SynthesisFailureNotice(
+        notify = { message -> AppLog.put(message, null, true) },
+    )
 
     private data class PreDownloadChapter(
         val chapterTitle: String,
@@ -1161,6 +1170,9 @@ class HttpReadAloudService : BaseReadAloudService(),
         val semaphore = kotlinx.coroutines.sync.Semaphore(concurrency)
         var failedCount = 0
         val totalCues = prepared.contentList.size
+        // 上一章若被切章/取消打断，不会走到章末汇总，计数会带进这一章；
+        // 开头清一次，保证汇总只统计本章。
+        synthesisFailures.reset()
 
         // 预合成的文本与实时那条一致：标记不进合成，也不进文件名
         prepared.contentList.map(::speechText).mapIndexed { index, content ->
@@ -1184,6 +1196,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                     if (!success) {
                         createSilentSound(fileName)
                         failedCount++
+                        synthesisFailures.onSentenceFailure(index + 1, "合成失败")
                     }
                 } finally {
                     semaphore.release()
@@ -1191,6 +1204,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             }
         }.awaitAll()
 
+        synthesisFailures.onChapterFinished(prepared.chapterTitle, totalCues)
         failedCount > totalCues / 2
     }
 
@@ -1419,6 +1433,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         val semaphore = kotlinx.coroutines.sync.Semaphore(concurrency)
         var failedCount = 0
         val totalCues = prepared.contentList.size
+        synthesisFailures.reset()
 
         // 预合成的文本与实时那条一致：标记不进合成，也不进文件名
         prepared.contentList.map(::speechText).mapIndexed { index, content ->
@@ -1442,6 +1457,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                         if (!success) {
                             createSilentSound(fileName)
                             failedCount++
+                            synthesisFailures.onSentenceFailure(index + 1, "合成失败")
                         }
                     } else {
                         val speakText = content.readAloudSpeechText()
@@ -1464,6 +1480,7 @@ class HttpReadAloudService : BaseReadAloudService(),
             }
         }.awaitAll()
 
+        synthesisFailures.onChapterFinished(prepared.chapterTitle, totalCues)
         failedCount > totalCues / 2
     }
 
