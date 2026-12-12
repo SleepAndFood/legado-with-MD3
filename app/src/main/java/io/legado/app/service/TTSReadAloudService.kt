@@ -821,7 +821,9 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
                 initTts()
             }
         } else {
-            val speechRate = (speechRateSetting + 5) / 10f
+            // 与 applyPreset/applyDefaultPreset 同一口径：滑块刻度换算出的倍率也过上限，
+            // 否则以后把滑块上限调大，这一条会成为绕过 4× 夹断的第三条下发点
+            val speechRate = SystemTtsRateCeiling.clamp((speechRateSetting + 5) / 10f)
             appliedSpeechRate = speechRate
             textToSpeech?.setSpeechRate(speechRate)
             upMediaMetadata()

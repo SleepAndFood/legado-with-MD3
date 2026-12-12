@@ -80,6 +80,7 @@ import io.legado.app.help.readaloud.playback.SpeechFallbackChain
 import io.legado.app.help.readaloud.playback.SpeakFilePublisher
 import io.legado.app.help.readaloud.playback.SynthesisFailureNotice
 import io.legado.app.help.readaloud.playback.SystemTtsFileSynthesizer
+import io.legado.app.help.readaloud.playback.SystemTtsRateCeiling
 import io.legado.app.help.readaloud.playback.TtsCacheTextIndex
 import io.legado.app.help.readaloud.playback.TtsContentException
 import io.legado.app.help.readaloud.playback.TtsFailure
@@ -1800,7 +1801,9 @@ class HttpReadAloudService : BaseReadAloudService(),
                 // 半句从头再放一遍。按文本加权估一个时长，宁可偏一点也不要重复。
                 ?: SpeechTimingEstimator.estimateMs(
                     synthesis.position.spoken.text,
-                    speechRate.toFloat(),
+                    // speechRate 是 0.1× 刻度的整数（5 = 1.0×），不是倍率：
+                    // 直接 toFloat() 会被当成 5 倍速，时长低估 5–10 倍，裁剪点跑到句子中段
+                    (speechRate / 10f).coerceIn(0.25f, SystemTtsRateCeiling.MAX_RATE),
                 )
             item.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
