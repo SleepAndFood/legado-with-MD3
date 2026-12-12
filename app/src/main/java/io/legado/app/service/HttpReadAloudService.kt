@@ -51,6 +51,7 @@ import io.legado.app.domain.model.readaloud.ReadAloudPlaybackQueue
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechEngineRoute
 import io.legado.app.domain.model.readaloud.SpeechRoleType
+import io.legado.app.domain.model.readaloud.SpeechTimingEstimator
 import io.legado.app.domain.model.readaloud.SpeechVoiceRouter
 import io.legado.app.domain.model.readaloud.SystemTtsVoiceConfig
 import io.legado.app.domain.model.readaloud.shouldSpeakChapterTitle
@@ -1794,7 +1795,13 @@ class HttpReadAloudService : BaseReadAloudService(),
                 } finally {
                     retriever.release()
                 }
-            }.getOrNull()?.takeIf { it > 0 } ?: return null
+            }.getOrNull()?.takeIf { it > 0 }
+                // 取不到时长（容器缺头、格式不被探针支持）时不能放弃裁剪：放弃等于把已经听过的
+                // 半句从头再放一遍。按文本加权估一个时长，宁可偏一点也不要重复。
+                ?: SpeechTimingEstimator.estimateMs(
+                    synthesis.position.spoken.text,
+                    speechRate.toFloat(),
+                )
             item.setClippingConfiguration(
                 MediaItem.ClippingConfiguration.Builder()
                     .setStartPositionMs((duration * synthesis.position.startFraction).toLong().coerceAtMost(duration - 1))

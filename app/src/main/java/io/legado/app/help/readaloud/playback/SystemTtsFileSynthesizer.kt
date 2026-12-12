@@ -136,7 +136,9 @@ class SystemTtsFileSynthesizer(
                         }
                     }
                 })
-                if (instance.setSpeechRate(speechRate) == TextToSpeech.ERROR ||
+                // 系统引擎只接受约 4× 以内的语速，超出部分会被静默夹断；
+                // 先夹住再下发，让缓存键与实际出声的语速一致。
+                if (instance.setSpeechRate(SystemTtsRateCeiling.clamp(speechRate)) == TextToSpeech.ERROR ||
                     instance.setPitch(pitch) == TextToSpeech.ERROR
                 ) {
                     fail(engine, voiceName, "引擎拒绝设置语速/音高")
