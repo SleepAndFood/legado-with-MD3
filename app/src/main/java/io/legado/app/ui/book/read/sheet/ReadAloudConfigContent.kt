@@ -25,6 +25,7 @@ import io.legado.app.domain.model.AiReasoningLevel
 import io.legado.app.domain.model.readaloud.ReadAloudContentSplitSetting
 import io.legado.app.domain.model.readaloud.ReadAloudSplitSymbol
 import io.legado.app.domain.model.settings.ReadAloudContentSplitMode
+import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.feature.readaloud.battery.ReadAloudBatteryOptimizationRoute
 import io.legado.app.feature.readaloud.overlay.ReadAloudOverlayPermissionRoute
 import io.legado.app.ui.book.read.ReadAloudSubPage
@@ -45,6 +46,7 @@ import kotlinx.collections.immutable.ImmutableSet
 import kotlinx.collections.immutable.toImmutableSet
 import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.launch
+import org.koin.core.context.GlobalContext
 
 @Composable
 fun ReadAloudConfigContent(
@@ -126,6 +128,35 @@ fun ReadAloudConfigContent(
                         entryValues = arrayOf("classic", "player"),
                         description = stringResource(R.string.default_read_aloud_interface_summary),
                         onValueChange = { onIntent(ReadBookIntent.SetDefaultReadAloudInterface(it)) },
+                    )
+                    // 纠音表：写 prefs（随 config.xml 进备份），入口放在「常规」页靠前，
+                    // 与「引擎与音色」里的音色选择分开——前者改词，后者改声音
+                    val settingsGateway = remember {
+                        GlobalContext.get().get<ReadAloudSettingsGateway>()
+                    }
+                    var showPronunciations by remember { mutableStateOf(false) }
+                    var pronunciationEntries by remember {
+                        mutableStateOf(settingsGateway.currentSettings.pronunciations)
+                    }
+                    TinyClickableSettingItem(
+                        title = stringResource(R.string.read_aloud_pronunciations),
+                        description = stringResource(
+                            R.string.read_aloud_pronunciations_summary,
+                            pronunciationEntries.size,
+                        ),
+                        onClick = { showPronunciations = true },
+                    )
+                    PronunciationSheet(
+                        show = showPronunciations,
+                        entries = pronunciationEntries,
+                        onDismiss = { showPronunciations = false },
+                        onCommit = { entries ->
+                            scope.launch {
+                                settingsGateway.update { it.copy(pronunciations = entries) }
+                                pronunciationEntries = entries
+                                showPronunciations = false
+                            }
+                        },
                     )
                     TinyDropdownSettingItem(
                         title = stringResource(R.string.read_aloud_player_background),

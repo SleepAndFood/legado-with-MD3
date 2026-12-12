@@ -63,6 +63,11 @@ data class ReadAloudSettings(
     val contentSplitMode: String = ReadAloudContentSplitMode.Default.storageValue,
     /** 「按符号」划分方式选中的标点；空集合表示使用默认句末标点。 */
     val contentSplitSymbols: Set<String> = emptySet(),
+    /**
+     * 纠音表：每条为「原词\t读法」，送引擎前按原词做等长替换（读法长度不受限，
+     * 替换只发生在送读副本上，不碰正文坐标）。
+     */
+    val pronunciations: Set<String> = emptySet(),
     val androidMediaControlEnabled: Boolean = false,
     val systemMediaControlCompatibilityChange: Boolean = true,
     /** 渐进起播：整章 cue 全为流式 HTTP 源时边下载边播。默认开启。 */

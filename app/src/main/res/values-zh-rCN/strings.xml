@@ -496,6 +496,13 @@
     <string name="threads_num">当前线程数 %s</string>
     <string name="read_aloud_speed">朗读语速</string>
     <string name="read_aloud_speed_summary">全局播放倍速，本地变速对所有 TTS 音频生效</string>
+    <string name="read_aloud_pronunciations">纠音表</string>
+    <string name="read_aloud_pronunciations_summary">合成前把原词念成指定读法，当前 %1$d 条</string>
+    <string name="read_aloud_pronunciations_empty">还没有规则</string>
+    <string name="read_aloud_pronunciation_from">原词</string>
+    <string name="read_aloud_pronunciation_to">读法</string>
+    <string name="read_aloud_pronunciation_mute">（略过不念）</string>
+    <string name="read_aloud_pronunciation_add">添加</string>
     <string name="tts_source_speed_summary">音色合成语速，源接口支持语速参数时生效；与全局语速叠加</string>
     <string name="auto_next_page">自动翻页</string>
     <string name="auto_next_page_stop">停止自动翻页</string>

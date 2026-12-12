@@ -2,6 +2,7 @@ package io.legado.app.feature.reader.core.readaloud
 
 import io.legado.app.constant.AppPattern
 import io.legado.app.domain.model.readaloud.CanonicalSpeechParagraph
+import io.legado.app.domain.model.readaloud.PronunciationLexicon
 import io.legado.app.domain.model.readaloud.ContentSplitPolicies
 import io.legado.app.domain.model.readaloud.ContentSplitPolicy
 import io.legado.app.domain.model.readaloud.ReadAloudContentSplitter
@@ -236,5 +237,9 @@ fun String.isBlankReadAloudUnit(): Boolean {
  *
  * 跨文件依赖：调用方是 `HttpReadAloudService`（合成与流式两条循环、预合成）与 `TTSReadAloudService`；
  * 判空口径与本文件的 [isBlankReadAloudUnit] 同源，也就是与朗读单元集合的剔除口径同源。
+ *
+ * 此处也是纠音表的唯一生效点：把「原词」按用户配置替换成「读法」。替换只发生在这份送读副本上，
+ * 朗读单元自身的文本与 `chapterPosition` 游标坐标不动，因此读法可以比原词长。
  */
-fun String.readAloudSpeechText(): String = if (isBlankReadAloudUnit()) "" else this
+fun String.readAloudSpeechText(): String =
+    if (isBlankReadAloudUnit()) "" else PronunciationLexicon.replace(this)

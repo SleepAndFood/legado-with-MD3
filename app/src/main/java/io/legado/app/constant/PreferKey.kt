@@ -488,6 +488,9 @@ object PreferKey {
     const val ttsParagraphInterval = "ttsParagraphInterval"
     const val readAloudContentSplitMode = "readAloudContentSplitMode"
     const val readAloudContentSplitSymbols = "readAloudContentSplitSymbols"
+
+    /** 纠音表：每条为「原词\t读法」，随 config.xml 进备份，不需要额外建表。 */
+    const val readAloudPronunciations = "readAloudPronunciations"
     const val customTagColors = "customTagColors"
     const val enableCustomTagColors = "enableCustomTagColors"
     const val navIconBookshelf = "navIconBookshelf"
