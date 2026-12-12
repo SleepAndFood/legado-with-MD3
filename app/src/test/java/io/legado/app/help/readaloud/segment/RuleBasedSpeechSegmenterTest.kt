@@ -147,6 +147,36 @@ class RuleBasedSpeechSegmenterTest {
         assertCoverage(paragraphs, result)
     }
 
+    @Test
+    fun `attribution cue is recognized beyond the old 24 char window`() {
+        // 「深吸一口气，缓缓说道：」落在 24 字符以外时，旧窗口会把台词判成旁白。
+        val longCue = "他站在门口，手指在门框上敲了两下，才深吸一口气，缓缓说道："
+        val paragraph = paragraph(0, "${longCue}我来了。")
+
+        val result = RuleBasedSpeechSegmenter.segment(listOf(paragraph))
+
+        assertTrue(longCue.length > 24)
+        assertEquals(SpeechRoleType.Character, result.last().roleType)
+        assertEquals("我来了。", result.last().text)
+        assertCoverage(listOf(paragraph), result)
+    }
+
+    @Test
+    fun `character emotion carries within a paragraph but not across paragraphs`() {
+        val paragraphs = listOf(
+            paragraph(0, "他怒道：“你走！”她低下头：“好吧。”"),
+            paragraph(1, "“好吧。”", 20),
+        )
+
+        val result = RuleBasedSpeechSegmenter.segment(paragraphs)
+
+        val inFirst = result.filter { it.paragraphIndex == 0 && it.roleType == SpeechRoleType.Character }
+        assertEquals(listOf(SpeechEmotion.Angry.storageValue, SpeechEmotion.Angry.storageValue), inFirst.map { it.emotion })
+        val inSecond = result.filter { it.paragraphIndex == 1 && it.roleType == SpeechRoleType.Character }
+        assertEquals(listOf(SpeechEmotion.Neutral.storageValue), inSecond.map { it.emotion })
+        assertCoverage(paragraphs, result)
+    }
+
     private fun paragraph(index: Int, text: String, chapterPosition: Int = 0) =
         CanonicalSpeechParagraph(index, text, chapterPosition)
 

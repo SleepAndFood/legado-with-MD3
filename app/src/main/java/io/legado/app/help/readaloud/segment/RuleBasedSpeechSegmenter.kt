@@ -2,6 +2,7 @@ package io.legado.app.help.readaloud.segment
 
 import io.legado.app.domain.model.readaloud.CanonicalSpeechParagraph
 import io.legado.app.domain.model.readaloud.ContentSplitPolicy
+import io.legado.app.domain.model.readaloud.SpeechEmotion
 import io.legado.app.domain.model.readaloud.SpeechRoleType
 import io.legado.app.domain.model.readaloud.SpeechSegmentDraft
 
@@ -16,7 +17,15 @@ import io.legado.app.domain.model.readaloud.SpeechSegmentDraft
  */
 object RuleBasedSpeechSegmenter {
 
-    const val VERSION = "rule-segmenter-v3-content-split"
+    const val VERSION = "rule-segmenter-v4-window-emotion"
+
+    /**
+     * 归属判据的上下文窗口。
+     *
+     * 中文小说的「xxx深吸一口气，缓缓说道：」经常落在 24 字符以外，窗口过窄会把台词判成旁白；
+     * 取 40 是「一句话内」的量级，再长会把上一段的动作描写算进来。
+     */
+    private const val ATTRIBUTION_WINDOW = 40
 
     private val quotePairs = mapOf(
         '“' to '”',
@@ -87,7 +96,7 @@ object RuleBasedSpeechSegmenter {
                 val closeChar = quotePairs.getValue(open)
                 val closeIndex = text.indexOf(closeChar, openIndex + 1)
                 val roleType = quoteRole(text, openIndex, closeIndex)
-                val context = text.substring((openIndex - 32).coerceAtLeast(0), openIndex)
+                val context = text.substring((openIndex - ATTRIBUTION_WINDOW).coerceAtLeast(0), openIndex)
                 val spokenText = text.substring(
                     openIndex + 1,
                     if (closeIndex < 0) text.length else closeIndex,
@@ -119,7 +128,7 @@ object RuleBasedSpeechSegmenter {
             }
         }
 
-        return mergeAdjacent(result)
+        return mergeAdjacent(carryCharacterEmotion(result))
     }
 
     private fun addPlainSegments(
@@ -132,8 +141,8 @@ object RuleBasedSpeechSegmenter {
         val text = paragraph.text
         val colon = (start until end).firstOrNull { text[it] == '：' || text[it] == ':' }
         if (colon != null) {
-            val cue = text.substring(start, colon).trimEnd()
-            if (cue.length in 1..24 && speechCueRegex.containsMatchIn(cue)) {
+            val cue = text.substring((colon - ATTRIBUTION_WINDOW).coerceAtLeast(start), colon).trimEnd()
+            if (cue.length in 1..ATTRIBUTION_WINDOW && speechCueRegex.containsMatchIn(cue)) {
                 output += paragraph.segment(start, colon + 1, SpeechRoleType.Narrator, 0.9f)
                 if (colon + 1 < end) {
                     val emotion = SpeechEmotionDetector.detect(
@@ -155,7 +164,7 @@ object RuleBasedSpeechSegmenter {
     }
 
     private fun quoteRole(text: String, openIndex: Int, closeIndex: Int): SpeechRoleType {
-        val contextBefore = text.substring((openIndex - 24).coerceAtLeast(0), openIndex)
+        val contextBefore = text.substring((openIndex - ATTRIBUTION_WINDOW).coerceAtLeast(0), openIndex)
         if (thoughtCueRegex.containsMatchIn(contextBefore)) return SpeechRoleType.Thought
         if (closeIndex < 0) return SpeechRoleType.Character
         val inner = text.substring(openIndex + 1, closeIndex).trim()
@@ -198,6 +207,36 @@ object RuleBasedSpeechSegmenter {
         confidence = confidence,
         emotion = emotion,
     )
+
+    /**
+     * 同段内的角色情绪延续。
+     *
+     * 朗读的听觉连续性是按「谁在说」组织的：同一段里前一句判成「愤怒」，紧接着一句没命中任何
+     * 情绪线索就掉回中性，听感上像换了个人。所以未命中的角色片段沿用本段最近一个已识别的角色
+     * 情绪；段落边界清空，情绪不跨段传染。
+     */
+    private fun carryCharacterEmotion(
+        segments: List<SpeechSegmentDraft>,
+    ): List<SpeechSegmentDraft> {
+        var currentParagraph = Int.MIN_VALUE
+        var carried = ""
+        return segments.map { segment ->
+            if (segment.paragraphIndex != currentParagraph) {
+                currentParagraph = segment.paragraphIndex
+                carried = ""
+            }
+            if (segment.roleType == SpeechRoleType.Narrator) return@map segment
+            val emotion = segment.emotion
+            if (emotion.isNotBlank() && emotion != SpeechEmotion.Neutral.storageValue) {
+                carried = emotion
+                segment
+            } else if (carried.isEmpty()) {
+                segment
+            } else {
+                segment.copy(emotion = carried)
+            }
+        }
+    }
 
     private fun mergeAdjacent(segments: List<SpeechSegmentDraft>): List<SpeechSegmentDraft> {
         if (segments.size < 2) return segments

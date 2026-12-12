@@ -171,7 +171,46 @@ private fun ReadAloudSplitUnit.toParagraph(isParagraphEnd: Boolean): ReaderReadA
         isParagraphEnd = isParagraphEnd,
     )
 
-private fun String.sanitizeForSpeech(): String = replace(Regex("[袮祢꧁\uFFFC]"), " ")
+/**
+ * 送读文本规范化：**只做等长替换**，一个字符换一个字符。
+ *
+ * 等长是硬约束：`chapterPosition` 是朗读游标、高亮与角色片段的唯一坐标来源，任何缩短字符串的
+ * 处理（去空白、合并标点）都会让高亮跳字、续听错位。所以这里不删字符，只把「会被逐字念出
+ * 或不发声」的字符换成空格，把异体字换成正字。
+ *
+ * 分类依据 `Character.getType`：控制符、格式符（零宽）、私用区、代理项、未分配一律换空格。
+ */
+private fun String.sanitizeForSpeech(): String {
+    if (isEmpty()) return this
+    var changed = false
+    val builder = StringBuilder(length)
+    forEach { character ->
+        val replacement = character.sanitizeReplacement()
+        if (replacement != character) changed = true
+        builder.append(replacement)
+    }
+    return if (changed) builder.toString() else this
+}
+
+private fun Char.sanitizeReplacement(): Char = when {
+    // 异体字：读音与正字相同，引擎对异体字的支持不稳定，会读错或逐字念。
+    this == '袮' || this == '祢' -> '你'
+    // 装饰符、对象替换符、反斜杠（转义残留，云端引擎会念「反斜杠」）。
+    this == '꧁' || this == '\uFFFC' || this == '\\' -> ' '
+    // 全角空格与制表/换行统一成半角空格，引擎对前者的处理不一致。
+    this == '\u3000' || this == '\t' || this == '\n' || this == '\r' -> ' '
+    isSilentControl() -> ' '
+    else -> this
+}
+
+private fun Char.isSilentControl(): Boolean {
+    val type = Character.getType(this)
+    return type == Character.CONTROL.toInt() ||
+            type == Character.FORMAT.toInt() ||
+            type == Character.PRIVATE_USE.toInt() ||
+            type == Character.SURROGATE.toInt() ||
+            type == Character.UNASSIGNED.toInt()
+}
 
 /**
  * 朗读单元是否**没有可发音字符**：去掉角色标记后只剩空白、控制符、标点或符号。
