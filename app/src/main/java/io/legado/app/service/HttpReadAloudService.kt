@@ -260,7 +260,7 @@ class HttpReadAloudService : BaseReadAloudService(),
      *
      * 句边界串音没有干净的解：`playbackParameters` 在解码链当前位置生效，与出声位置隔着
      * 管线缓冲；本仓库锁的 media3 1.11 没有「参数绑到单条 MediaItem」的 API，只能按
-     * [EFFECT_PITCH_SWITCH_LEAD_MS] 打一点提前量逼近。要根除只能把音高烘进合成文件本身
+     * 朗读设置里的「音效提前量」打一点提前量逼近。要根除只能把音高烘进合成文件本身
      * （云端引擎请求里有 pitch 字段，本地 TTS Server 只收文本+语速，做不到）。
      */
     private fun applyCuePitch(index: Int) {
@@ -296,7 +296,7 @@ class HttpReadAloudService : BaseReadAloudService(),
      * 排期消息的载荷：句下标 + 队列代次 + 这一条只管哪一层。
      *
      * 两层各一条消息，因为它们生效的位置不同：音高/语速在解码链上生效，比出声位置早
-     * 一整段管线缓冲，要提前 [EFFECT_PITCH_SWITCH_LEAD_MS] 才落在句边界；混响/带通挂在
+     * 一整段管线缓冲，要提前「音效提前量」才落在句边界；混响/带通挂在
      * 输出会话上，作用在正在出声的信号上，只提前 [EFFECT_SESSION_LEAD_MS]。
      */
     private class CuePitchTick(val index: Int, val generation: Int, val pitch: Boolean)
@@ -333,7 +333,9 @@ class HttpReadAloudService : BaseReadAloudService(),
         val durationMs = exoPlayer.duration
         if (durationMs == C.TIME_UNSET || durationMs <= 0) return
         val sessionLead = minOf(EFFECT_SESSION_LEAD_MS, durationMs / 3)
-        val pitchLead = minOf(EFFECT_PITCH_SWITCH_LEAD_MS, durationMs / 3)
+        // 提前量可配：设备解码链缓冲差异很大（蓝牙耳机比有线多 200–400ms），
+        // 固定 900ms 在慢设备上仍会晚、在快设备上会提前换掉上一句的尾巴
+        val pitchLead = minOf(readAloudSettings.effectLeadMs.toLong(), durationMs / 3)
         pendingPitchMessage?.cancel()
         pendingSessionMessage?.cancel()
         runCatching {
@@ -2324,7 +2326,7 @@ private const val EFFECT_SESSION_LEAD_MS = 150L
  * AudioTrack 缓冲（几百毫秒到一秒），所以必须给足，否则上一句的音高会拖进下一句开头。
  * 调参方向：大了串到上一句，小了串到下一句。
  */
-private const val EFFECT_PITCH_SWITCH_LEAD_MS = 900L
+
 
 /** 只是转发给自家 Target 的标记，播放器不解释它。 */
 private const val PITCH_MESSAGE_TYPE = 0x4C470001

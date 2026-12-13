@@ -491,6 +491,12 @@ object PreferKey {
 
     /** 纠音表：每条为「原词\t读法」，随 config.xml 进备份，不需要额外建表。 */
     const val readAloudPronunciations = "readAloudPronunciations"
+
+    /** 播放倍速上限（倍率，0 = 不额外限制，跟随链路自身上限）。 */
+    const val readAloudPlaybackSpeedCap = "readAloudPlaybackSpeedCap"
+
+    /** 音效（音高/混响）切换的提前量（毫秒）。 */
+    const val readAloudEffectLeadMs = "readAloudEffectLeadMs"
     const val customTagColors = "customTagColors"
     const val enableCustomTagColors = "enableCustomTagColors"
     const val navIconBookshelf = "navIconBookshelf"

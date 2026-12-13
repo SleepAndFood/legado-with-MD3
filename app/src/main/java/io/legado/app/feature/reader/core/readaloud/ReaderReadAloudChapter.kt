@@ -240,6 +240,10 @@ fun String.isBlankReadAloudUnit(): Boolean {
  *
  * 此处也是纠音表的唯一生效点：把「原词」按用户配置替换成「读法」。替换只发生在这份送读副本上，
  * 朗读单元自身的文本与 `chapterPosition` 游标坐标不动，因此读法可以比原词长。
+ *
+ * 规范化同样挂在这里：默认设置（多角色关、无正则）下播放队列走的是 `lineParagraphs`，
+ * 不经过 `canonicalSpeechParagraphs` 的清洗，整章送读就会把控制符、私用区字符原样交给引擎。
+ * [sanitizeForSpeech] 是等长替换，重复调用幂等，挂在闸口上不会破坏坐标。
  */
 fun String.readAloudSpeechText(): String =
-    if (isBlankReadAloudUnit()) "" else PronunciationLexicon.replace(this)
+    if (isBlankReadAloudUnit()) "" else PronunciationLexicon.replace(sanitizeForSpeech())

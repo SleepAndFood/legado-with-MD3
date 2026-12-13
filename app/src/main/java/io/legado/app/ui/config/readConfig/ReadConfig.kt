@@ -107,6 +107,10 @@ object ReadConfig {
     val useMultiSpeaker get() = aloud.useMultiSpeaker
     val multiRoleCast get() = aloud.multiRoleCast
     val bgmAssign get() = aloud.bgmAssign
+    /** 播放倍速上限；0 表示跟随链路上限。 */
+    val readAloudPlaybackSpeedCap get() = aloud.playbackSpeedCap
+    /** 音效切换提前量，毫秒。 */
+    val readAloudEffectLeadMs get() = aloud.effectLeadMs
     val defaultInterface get() = aloud.defaultInterface
 
     val syncBookProgress get() = backup.syncBookProgress

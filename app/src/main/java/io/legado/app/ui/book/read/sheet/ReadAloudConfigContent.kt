@@ -138,6 +138,12 @@ fun ReadAloudConfigContent(
                     var pronunciationEntries by remember {
                         mutableStateOf(settingsGateway.currentSettings.pronunciations)
                     }
+                    var speedCapTick by remember {
+                        mutableStateOf((settingsGateway.currentSettings.playbackSpeedCap * 10).toInt())
+                    }
+                    var effectLeadMs by remember {
+                        mutableStateOf(settingsGateway.currentSettings.effectLeadMs)
+                    }
                     TinyClickableSettingItem(
                         title = stringResource(R.string.read_aloud_pronunciations),
                         description = stringResource(
@@ -155,6 +161,49 @@ fun ReadAloudConfigContent(
                                 settingsGateway.update { it.copy(pronunciations = entries) }
                                 pronunciationEntries = entries
                                 showPronunciations = false
+                            }
+                        },
+                    )
+                    // 倍速上限与音效提前量：两项都要「可配置」，只改常量不算落地。
+                    // 倍速上限存 0.1× 刻度（0 = 跟随链路自身上限），提前量存毫秒。
+                    ReadAloudNumberSliderItem(
+                        title = stringResource(R.string.read_aloud_speed_cap),
+                        description = stringResource(
+                            R.string.read_aloud_speed_cap_summary,
+                            if (speedCapTick == 0) {
+                                stringResource(
+                                    R.string.read_aloud_speed_cap_follow,
+                                    state.readAloudMaxPlaybackSpeed,
+                                )
+                            } else {
+                                "%.1f×".format(speedCapTick / 10f)
+                            },
+                        ),
+                        value = speedCapTick,
+                        defaultValue = 0,
+                        valueRange = 0f..85f,
+                        onValueChange = { value ->
+                            speedCapTick = value
+                            scope.launch {
+                                settingsGateway.update {
+                                    it.copy(playbackSpeedCap = value / 10f)
+                                }
+                            }
+                        },
+                    )
+                    ReadAloudNumberSliderItem(
+                        title = stringResource(R.string.read_aloud_effect_lead),
+                        description = stringResource(
+                            R.string.read_aloud_effect_lead_summary,
+                            effectLeadMs,
+                        ),
+                        value = effectLeadMs,
+                        defaultValue = 900,
+                        valueRange = 0f..2000f,
+                        onValueChange = { value ->
+                            effectLeadMs = value
+                            scope.launch {
+                                settingsGateway.update { it.copy(effectLeadMs = value) }
                             }
                         },
                     )

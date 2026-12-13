@@ -534,6 +534,11 @@
     <string name="read_aloud_pronunciation_to">Say as</string>
     <string name="read_aloud_pronunciation_mute">(skip it)</string>
     <string name="read_aloud_pronunciation_add">Add</string>
+    <string name="read_aloud_speed_cap">Speed limit</string>
+    <string name="read_aloud_speed_cap_summary">Speeds above the limit play at the limit; %1$s</string>
+    <string name="read_aloud_speed_cap_follow">following the current chain limit (%1$.1f×)</string>
+    <string name="read_aloud_effect_lead">Effect lead time</string>
+    <string name="read_aloud_effect_lead_summary">Pitch and reverb switch %1$d ms before the sentence boundary; raise it if effects change late on Bluetooth</string>
     <string name="tts_source_speed_summary">Synthesis speed of this voice, effective when the source supports a speed parameter; combined with the global speed</string>
     <string name="auto_next_page">Auto scroll</string>
     <string name="auto_next_page_stop">Stop Auto Scroll</string>

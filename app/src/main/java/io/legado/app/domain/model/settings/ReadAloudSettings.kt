@@ -68,6 +68,13 @@ data class ReadAloudSettings(
      * 替换只发生在送读副本上，不碰正文坐标）。
      */
     val pronunciations: Set<String> = emptySet(),
+    /**
+     * 播放倍速上限（倍率）。0 表示不额外限制，直接用链路上限
+     * （ExoPlayer 8.0× / 系统 TTS 8.5×）。
+     */
+    val playbackSpeedCap: Float = 0f,
+    /** 音效（音高、混响）切换的提前量，毫秒。 */
+    val effectLeadMs: Int = 900,
     val androidMediaControlEnabled: Boolean = false,
     val systemMediaControlCompatibilityChange: Boolean = true,
     /** 渐进起播：整章 cue 全为流式 HTTP 源时边下载边播。默认开启。 */

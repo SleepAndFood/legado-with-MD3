@@ -209,8 +209,14 @@ object ReadAloudContentSplitter {
         paragraphs: List<ReadAloudSplitUnit>,
         policy: ContentSplitPolicy,
     ): List<ReadAloudSplitUnit> {
-        if (!policy.splitsAtSymbols()) return paragraphs
-        return paragraphs.flatMap { paragraph -> splitAtSymbols(paragraph, policy.symbols) }
+        // 上限对两个出口都生效：不加符号（整段/无标点集）时同样要切长段，
+        // 否则「一个没有句末标点的整章」会整段送进引擎，正是切片 14 要修的原始 bug
+        val units = if (!policy.splitsAtSymbols()) {
+            paragraphs
+        } else {
+            paragraphs.flatMap { paragraph -> splitAtSymbols(paragraph, policy.symbols) }
+        }
+        return units.flatMap { splitTooLong(it) }
     }
 
     /** 章节语义文本按换行切段，不引入额外字符位置。 */
@@ -278,7 +284,7 @@ object ReadAloudContentSplitter {
                 chapterPosition = paragraph.chapterPosition + start,
             )
         }
-        return result.flatMap { splitTooLong(it) }
+        return result
     }
 
     /**
@@ -286,8 +292,11 @@ object ReadAloudContentSplitter {
      *
      * 先在窗口内最后一个次级标点处切（切点落在停顿上，听感自然），窗口内没有次级标点才硬切。
      * 硬切不切断代理对，否则会切出半个 emoji 让引擎报错。
+     *
+     * internal 是为了让「按符号」「整段」之外的两条独立切分路径
+     * （`CastSpeechOverlay.piecesOf`、`RegexCastSplitter.split`）也能复用同一把上限。
      */
-    private fun splitTooLong(unit: ReadAloudSplitUnit): List<ReadAloudSplitUnit> {
+    internal fun splitTooLong(unit: ReadAloudSplitUnit): List<ReadAloudSplitUnit> {
         val text = unit.text
         if (text.length <= MAX_UNIT_CHARS) return listOf(unit)
         val result = mutableListOf<ReadAloudSplitUnit>()

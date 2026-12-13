@@ -26,6 +26,7 @@ import io.legado.app.help.MediaHelp
 import io.legado.app.help.coroutine.Coroutine
 import io.legado.app.help.readaloud.effect.VoiceEffectAudio
 import io.legado.app.help.readaloud.effect.VoiceEffectStore
+import io.legado.app.help.readaloud.playback.SystemTtsPitchRange
 import io.legado.app.help.readaloud.playback.SystemTtsRateCeiling
 import io.legado.app.lib.dialogs.SelectItem
 import io.legado.app.model.ReadAloud
@@ -113,6 +114,7 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
     /** 上一次发给引擎的语速/音高：相同就不再发，省下切换边界上的两次 binder 调用 */
     private var appliedSpeechRate = -1f
     private var rateCeilingNotified = false
+    private var pitchClampNotified = false
     private var appliedPitch = -1f
 
     /** 上一句自然播完、由回调直接接下一句：只有这时才允许让引擎自己接力（QUEUE_ADD） */
@@ -753,9 +755,11 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
                 tts.setSpeechRate(effective)
             }
         }
-        if (pitch != appliedPitch) {
-            appliedPitch = pitch
-            tts.setPitch(pitch)
+        val effectivePitch = SystemTtsPitchRange.clamp(pitch)
+        if (SystemTtsPitchRange.isClamped(pitch)) notifyPitchClampOnce(pitch)
+        if (effectivePitch != appliedPitch) {
+            appliedPitch = effectivePitch
+            tts.setPitch(effectivePitch)
         }
     }
 
@@ -770,6 +774,23 @@ class TTSReadAloudService : BaseReadAloudService(), KoinComponent {
         AppLog.put(
             "当前引擎语速上限约 ${SystemTtsRateCeiling.MAX_RATE}×，" +
                     "设置 ${"%.1f".format(requested)}× 中超出上限的部分不会生效",
+            null,
+            true,
+        )
+    }
+
+    /**
+     * 音高越界时提示一次。
+     *
+     * 与语速同理每会话一次：变声器音高档叠乘角色音高很容易越过 2.0，
+     * 逐句提示会把朗读界面刷满。
+     */
+    private fun notifyPitchClampOnce(requested: Float) {
+        if (pitchClampNotified) return
+        pitchClampNotified = true
+        AppLog.put(
+            "当前引擎音高区间 ${SystemTtsPitchRange.MIN_PITCH}–${SystemTtsPitchRange.MAX_PITCH}，" +
+                    "设置 ${"%.2f".format(requested)} 中超出区间的部分不会生效",
             null,
             true,
         )

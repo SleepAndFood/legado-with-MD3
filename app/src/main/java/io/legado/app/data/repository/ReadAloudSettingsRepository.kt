@@ -103,6 +103,8 @@ internal fun Preferences.toReadAloudSettings(): ReadAloudSettings = ReadAloudSet
     contentSplitMode = compatContentSplitMode(),
     contentSplitSymbols = compatContentSplitSymbols(),
     pronunciations = compatDsValue(ReadAloudKeys.Pronunciations, emptySet()),
+    playbackSpeedCap = compatDsValue(ReadAloudKeys.PlaybackSpeedCap, 0f),
+    effectLeadMs = compatDsValue(ReadAloudKeys.EffectLeadMs, 900),
     androidMediaControlEnabled = compatDsValue(ReadAloudKeys.AndroidMediaControlEnabled, false),
     systemMediaControlCompatibilityChange =
         compatDsValue(ReadAloudKeys.SystemMediaControlCompatibilityChange, true),
@@ -179,6 +181,8 @@ internal fun ReadAloudSettings.toPrefMap(): Map<String, Any?> = mapOf(
     PreferKey.readAloudContentSplitMode to contentSplitMode,
     PreferKey.readAloudContentSplitSymbols to contentSplitSymbols,
     PreferKey.readAloudPronunciations to pronunciations,
+    PreferKey.readAloudPlaybackSpeedCap to playbackSpeedCap,
+    PreferKey.readAloudEffectLeadMs to effectLeadMs,
     PreferKey.readAloudAndroidMediaControl to androidMediaControlEnabled,
     PreferKey.systemMediaControlCompatibilityChange to systemMediaControlCompatibilityChange,
     PreferKey.streamReadAloudAudio to streamReadAloudAudio,
@@ -236,6 +240,8 @@ private object ReadAloudKeys {
     val TtsFollowSys = booleanPreferencesKey(PreferKey.ttsFollowSys)
     val TtsSpeechRate = intPreferencesKey(PreferKey.ttsSpeechRate)
     val Pronunciations = stringSetPreferencesKey(PreferKey.readAloudPronunciations)
+    val PlaybackSpeedCap = floatPreferencesKey(PreferKey.readAloudPlaybackSpeedCap)
+    val EffectLeadMs = intPreferencesKey(PreferKey.readAloudEffectLeadMs)
     val SpeechAnalysisMode = stringPreferencesKey(PreferKey.speechAnalysisMode)
     val SpeechAnalysisReasoningLevel =
         stringPreferencesKey(PreferKey.speechAnalysisReasoningLevel)
