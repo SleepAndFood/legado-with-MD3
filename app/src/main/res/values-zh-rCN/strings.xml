@@ -508,6 +508,8 @@
     <string name="read_aloud_speed_cap_follow">当前跟随链路上限（%1$.1f×）</string>
     <string name="read_aloud_effect_lead">音效提前量</string>
     <string name="read_aloud_effect_lead_summary">音高与混响在句末前 %1$d ms 切换；蓝牙耳机上音效换晚了就调大</string>
+    <string name="read_aloud_synthesis_speed_split">高速时交给云端加速</string>
+    <string name="read_aloud_synthesis_speed_split_summary">让云引擎自己念快一点（最多 2×），本地只补剩余倍数；改倍速会重新合成当前章</string>
     <string name="tts_source_speed_summary">音色合成语速，源接口支持语速参数时生效；与全局语速叠加</string>
     <string name="auto_next_page">自动翻页</string>
     <string name="auto_next_page_stop">停止自动翻页</string>

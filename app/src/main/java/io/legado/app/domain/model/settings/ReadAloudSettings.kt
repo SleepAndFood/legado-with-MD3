@@ -75,6 +75,12 @@ data class ReadAloudSettings(
     val playbackSpeedCap: Float = 0f,
     /** 音效（音高、混响）切换的提前量，毫秒。 */
     val effectLeadMs: Int = 900,
+    /**
+     * 是否让云引擎在合成端承担一部分倍速（播放-5）。
+     *
+     * 默认关闭：开启后换倍率要重新合成，且音色自然度会变，得由用户听过再决定。
+     */
+    val synthesisSpeedSplit: Boolean = false,
     val androidMediaControlEnabled: Boolean = false,
     val systemMediaControlCompatibilityChange: Boolean = true,
     /** 渐进起播：整章 cue 全为流式 HTTP 源时边下载边播。默认开启。 */

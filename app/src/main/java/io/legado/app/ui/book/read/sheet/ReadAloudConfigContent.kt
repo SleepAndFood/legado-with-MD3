@@ -144,6 +144,9 @@ fun ReadAloudConfigContent(
                     var effectLeadMs by remember {
                         mutableStateOf(settingsGateway.currentSettings.effectLeadMs)
                     }
+                    var synthesisSpeedSplit by remember {
+                        mutableStateOf(settingsGateway.currentSettings.synthesisSpeedSplit)
+                    }
                     TinyClickableSettingItem(
                         title = stringResource(R.string.read_aloud_pronunciations),
                         description = stringResource(
@@ -204,6 +207,21 @@ fun ReadAloudConfigContent(
                             effectLeadMs = value
                             scope.launch {
                                 settingsGateway.update { it.copy(effectLeadMs = value) }
+                            }
+                        },
+                    )
+                    TinySwitchSettingItem(
+                        title = stringResource(R.string.read_aloud_synthesis_speed_split),
+                        description = stringResource(
+                            R.string.read_aloud_synthesis_speed_split_summary,
+                        ),
+                        checked = synthesisSpeedSplit,
+                        onCheckedChange = { checked ->
+                            synthesisSpeedSplit = checked
+                            scope.launch {
+                                settingsGateway.update {
+                                    it.copy(synthesisSpeedSplit = checked)
+                                }
                             }
                         },
                     )

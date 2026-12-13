@@ -497,6 +497,9 @@ object PreferKey {
 
     /** 音效（音高/混响）切换的提前量（毫秒）。 */
     const val readAloudEffectLeadMs = "readAloudEffectLeadMs"
+
+    /** 是否让云引擎在合成端承担一部分倍速（播放-5）。默认关闭。 */
+    const val readAloudSynthesisSpeedSplit = "readAloudSynthesisSpeedSplit"
     const val customTagColors = "customTagColors"
     const val enableCustomTagColors = "enableCustomTagColors"
     const val navIconBookshelf = "navIconBookshelf"

@@ -539,6 +539,8 @@
     <string name="read_aloud_speed_cap_follow">following the current chain limit (%1$.1f×)</string>
     <string name="read_aloud_effect_lead">Effect lead time</string>
     <string name="read_aloud_effect_lead_summary">Pitch and reverb switch %1$d ms before the sentence boundary; raise it if effects change late on Bluetooth</string>
+    <string name="read_aloud_synthesis_speed_split">Synthesize at higher speeds</string>
+    <string name="read_aloud_synthesis_speed_split_summary">Let the cloud engine speak up to 2× faster and keep only the rest for local playback; changing speed re-synthesizes the chapter</string>
     <string name="tts_source_speed_summary">Synthesis speed of this voice, effective when the source supports a speed parameter; combined with the global speed</string>
     <string name="auto_next_page">Auto scroll</string>
     <string name="auto_next_page_stop">Stop Auto Scroll</string>

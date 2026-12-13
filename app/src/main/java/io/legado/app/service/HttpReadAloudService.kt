@@ -48,6 +48,7 @@ import io.legado.app.domain.gateway.ReadAloudSettingsGateway
 import io.legado.app.domain.gateway.ReadAloudVoiceGateway
 import io.legado.app.domain.model.readaloud.ReadAloudPlaybackCursor
 import io.legado.app.domain.model.readaloud.ReadAloudPlaybackQueue
+import io.legado.app.domain.model.readaloud.ReadAloudSpeedSplit
 import io.legado.app.domain.model.readaloud.ReadAloudVoice
 import io.legado.app.domain.model.readaloud.SpeechEngineRoute
 import io.legado.app.domain.model.readaloud.SpeechRoleType
@@ -161,6 +162,14 @@ class HttpReadAloudService : BaseReadAloudService(),
     private fun synthesisSpeed(httpTts: HttpTTS?): Float =
         ((httpTts?.speed ?: DEFAULT_TTS_SPEED) + 5) / 10f
 
+    /** 云引擎在合成端承担的倍率；关闭开关或引擎不接受语速参数时恒为 1×。 */
+    private fun cloudSynthesisSpeedMultiplier(voice: ReadAloudVoice): Float =
+        ReadAloudSpeedSplit.synthesisPart(
+            globalRate = globalPlaybackSpeed,
+            enabled = readAloudSettings.synthesisSpeedSplit,
+            supportsSynthesisSpeed = cloudTtsAudioSynthesizer.supportsSynthesisSpeed(voice),
+        )
+
     /** 全局任务上限；实际源的配额在共用合成器中约束。 */
     private fun synthesisConcurrency(): Int = readAloudSettings.ttsPreSynthesisConcurrency
         .coerceIn(1, HttpTTS.MAX_SYNTHESIS_THREAD_COUNT)
@@ -251,9 +260,24 @@ class HttpReadAloudService : BaseReadAloudService(),
     private fun playbackParametersFor(index: Int) =
         VoiceEffectAudio.parameters(
             cueEffect(index),
-            globalPlaybackSpeed,
+            playbackSpeedFor(index),
             PlaybackSpeedLimits.EXOPLAYER_MAX,
         )
+
+    /**
+     * 这一句播放端该用多大倍率。
+     *
+     * 云引擎开启合成端拆分后，合成出来的音频本身已经是「全局倍率 / 播放端倍数」的速度，
+     * 播放端再套全局倍率会得到两倍于设置的语速。所以这里按 cue 自己的音色回算剩余倍数：
+     * 没开拆分或引擎不接受语速参数时，剩余倍数等于全局倍率，与旧行为完全一致。
+     */
+    private fun playbackSpeedFor(index: Int): Float {
+        val voice = playbackQueue.cues.getOrNull(index)?.voice ?: return globalPlaybackSpeed
+        return ReadAloudSpeedSplit.playerPart(
+            globalPlaybackSpeed,
+            cloudSynthesisSpeedMultiplier(voice),
+        )
+    }
 
     /**
      * 换句时把这一句的音高/语速设到播放器上。
@@ -1004,6 +1028,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                                             styleOverride = cueEmotion,
                                             characterPerformance = characterPerformance,
                                             roleType = cueRoleType,
+                                            synthesisSpeedMultiplier = cloudSynthesisSpeedMultiplier(routedVoice),
                                         )
                                     }
                                     if (!synthesized) {
@@ -1344,6 +1369,7 @@ class HttpReadAloudService : BaseReadAloudService(),
                             styleOverride = cue?.emotion.orEmpty(),
                             characterPerformance = cue?.characterPerformance,
                             roleType = cue?.roleType ?: SpeechRoleType.Unknown,
+                            synthesisSpeedMultiplier = cloudSynthesisSpeedMultiplier(routedVoice),
                         )
                     }
                 }
