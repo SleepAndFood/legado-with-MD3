@@ -1428,7 +1428,8 @@ class HttpReadAloudService : BaseReadAloudService(),
      */
     private fun writeTextIndexEntry(fileName: String, text: String) {
         val dir = File(externalCacheDir ?: cacheDir, "httpTTS")
-        if (!TtsCacheTextIndex.append(dir, fileName, text)) {
+        val maxEntries = TtsCacheTextIndex.normalizeMaxEntries(readAloudSettings.cacheTextIndexEntries)
+        if (!TtsCacheTextIndex.append(dir, fileName, text, maxEntries)) {
             AppLog.put("TTS 缓存索引写入失败：$fileName")
         }
     }
@@ -1738,6 +1739,13 @@ class HttpReadAloudService : BaseReadAloudService(),
 
     /**
      * 生成音频文件名
+     *
+     * 键里**不放全局语速**（缓存-1）：全局倍率默认全部由播放端施加，合成请求里没有它，
+     * 同一段文本在不同语速下拿到的音频字节完全一样；把它写进键只会让用户调一次语速
+     * 就丢掉整章缓存、重新合成一遍。
+     *
+     * 真正会进合成请求的倍率只有云引擎在播放-5 开启时那一份，已经由
+     * [sourceKeyForCue] 的云分支并进 `sourceKey`，所以这里按内容 + 源键做键即可。
      */
     private fun md5SpeakFileName(
         content: String,
@@ -1746,7 +1754,7 @@ class HttpReadAloudService : BaseReadAloudService(),
         sourceKey: String = httpTts?.url.orEmpty(),
     ): String {
         return MD5Utils.md5Encode16(chapterTitle) + "_" +
-                MD5Utils.md5Encode16("$sourceKey-|-$speechRate-|-$content")
+                MD5Utils.md5Encode16("$sourceKey-|-$content")
     }
 
     private fun Long?.orZero(): Long = this ?: 0L
@@ -1864,7 +1872,12 @@ class HttpReadAloudService : BaseReadAloudService(),
                         "${characterPerformance?.characterId.orEmpty()}:" +
                         "${characterPerformance?.updatedAt.orZero()}:" +
                         "${CloudTtsRoleInstructionMapper.VERSION}:" +
-                        cueRoleType.storageValue
+                        cueRoleType.storageValue +
+                        // 只有这一种引擎会让「全局倍率」改变音频字节（播放-5 开启时合成端也变速），
+                        // 所以倍率只进云这条键：HTTP 与系统引擎的音频只由音色自带参数决定，
+                        // 把全局倍率写进它们的键等于改一次语速就丢一次缓存（缓存-1）。
+                        // 合成端不分担倍速时 suffix 为空串，键与旧行为一致，缓存可继续复用。
+                        ReadAloudSpeedSplit.cacheKeySuffix(cloudSynthesisSpeedMultiplier(routedVoice))
 
             else -> httpSourceKey(routedVoice, cueEmotion, httpTts)
         }
